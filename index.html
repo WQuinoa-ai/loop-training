@@ -51,6 +51,13 @@
   @media (min-width: 900px) {
     body { max-width: 640px; }
   }
+  #run.full .stage { height: min(70vh, 820px); }
+  @media (min-width: 800px) and (orientation: landscape) {
+    #run.full { display: flex !important; align-items: center; justify-content: center; gap: 36px; }
+    #run.full .stage { height: min(94vh, 1200px); flex: none; margin: 0; }
+    #run.full .side { width: 360px; flex: none; }
+    #run.full .timer { font-size: 88px; }
+  }
   .stage > div, .stage iframe { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
   .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
     justify-content: center; background: rgba(20, 60, 120, .82); color: #fff; text-align: center; padding: 16px; }
@@ -112,6 +119,7 @@
     </div>
   </div>
 
+  <div class="side">
   <div class="notice" id="soundNotice"><button id="unmuteBtn">🔇 タップして音声をオン</button></div>
 
   <div class="status">
@@ -136,6 +144,7 @@
     <div class="big">おつかれさまでした！</div>
     <p class="hint" id="doneMeta"></p>
     <button id="backBtn">メニューに戻る</button>
+  </div>
   </div>
 </section>
 
