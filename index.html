@@ -41,8 +41,16 @@
 
   /* 実行画面 */
   #run { display: none; }
-  .stage { position: relative; width: 100%; max-width: 360px; margin: 0 auto;
-    aspect-ratio: 9 / 16; max-height: 58vh; background: #000; border-radius: 14px; overflow: hidden; }
+  select { font: inherit; font-size: 16px; color: var(--ink); background: var(--card);
+    border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; }
+  .stage { position: relative; height: min(58vh, 640px); aspect-ratio: 9 / 16; max-width: 100%;
+    margin: 0 auto; background: #000; border-radius: 14px; overflow: hidden; }
+  #run.full { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow: auto;
+    padding: 12px 14px; }
+  #run.full .stage { height: min(64vh, 820px); }
+  @media (min-width: 900px) {
+    body { max-width: 640px; }
+  }
   .stage > div, .stage iframe { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
   .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
     justify-content: center; background: rgba(20, 60, 120, .82); color: #fff; text-align: center; padding: 16px; }
@@ -79,10 +87,14 @@
 
   <h2>全体の設定</h2>
   <div class="card settings">
-    <div class="row"><span>種目の間の休憩（秒）</span><input id="restSec" type="number" inputmode="numeric" min="0" max="600"></div>
-    <div class="row"><span>セット数（メニューを何周するか）</span><input id="sets" type="number" inputmode="numeric" min="1" max="20"></div>
-    <div class="row"><span>開始前のカウント（秒）</span><input id="countIn" type="number" inputmode="numeric" min="0" max="30"></div>
+    <div class="row"><span>モード</span>
+      <select id="mode"><option value="loop">途切れなくループ</option><option value="interval">インターバル</option></select></div>
+    <div class="row" id="rowMin"><span>続ける時間（分／0で止めるまで）</span><input id="minutes" type="number" inputmode="numeric" min="0" max="600"></div>
+    <div class="row" id="rowRest"><span>種目の間の休憩（秒）</span><input id="restSec" type="number" inputmode="numeric" min="0" max="600"></div>
+    <div class="row" id="rowSets"><span>セット数（メニューを何周するか）</span><input id="sets" type="number" inputmode="numeric" min="1" max="20"></div>
+    <div class="row" id="rowCount"><span>開始前のカウント（秒）</span><input id="countIn" type="number" inputmode="numeric" min="0" max="30"></div>
   </div>
+  <p id="modeHint" class="hint"></p>
 
   <p id="total" class="hint" style="text-align:center"></p>
   <button id="startBtn" class="primary">スタート</button>
@@ -116,6 +128,7 @@
   </div>
   <div class="controls" style="margin-top:8px">
     <button id="muteBtn">🔊 音声</button>
+    <button id="fsBtn">⛶ 全画面</button>
     <button id="stopBtn">■ 終了</button>
   </div>
 
@@ -137,7 +150,7 @@
       { name: "種目1", url: "https://m.youtube.com/shorts/5xOwzKxCKRo", sec: 30 },
       { name: "種目2", url: "https://m.youtube.com/shorts/Heu_f6Oudd4", sec: 30 }
     ],
-    restSec: 10, sets: 3, countIn: 5
+    restSec: 10, sets: 3, countIn: 5, mode: "loop", minutes: 30
   };
   function load() {
     try {
@@ -148,6 +161,8 @@
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   var state = load();
+  if (state.mode !== "interval") state.mode = "loop";
+  if (typeof state.minutes !== "number") state.minutes = 30;
 
   // ---------- URL から動画IDを取り出す ----------
   function videoId(url) {
@@ -213,16 +228,33 @@
     var work = items.reduce(function (a, it) { return a + (it.sec || 0); }, 0);
     var steps = items.length * state.sets;
     var total = work * state.sets + Math.max(0, steps - 1) * state.restSec + state.countIn;
-    $("total").textContent = items.length
-      ? "合計 約" + Math.round(total / 60 * 10) / 10 + "分（" + items.length + "種目 × " + state.sets + "セット）"
-      : "有効なURLの種目がありません";
+    var msg;
+    if (!items.length) msg = "有効なURLの種目がありません";
+    else if (state.mode === "loop") msg = state.minutes > 0
+      ? "約" + state.minutes + "分間、" + items.length + "種目を途切れなく繰り返します"
+      : items.length + "種目を、止めるまで繰り返します";
+    else msg = "合計 約" + Math.round(total / 60 * 10) / 10 + "分（" + items.length + "種目 × " + state.sets + "セット）";
+    $("total").textContent = msg;
     $("startBtn").disabled = !items.length;
   }
   $("addBtn").onclick = function () {
     state.items.push({ name: "種目" + (state.items.length + 1), url: "", sec: 30 });
     save(); renderList();
   };
-  [["restSec", 0, 600, 10], ["sets", 1, 20, 3], ["countIn", 0, 30, 5]].forEach(function (s) {
+  function applyMode() {
+    var loop = state.mode === "loop";
+    $("mode").value = state.mode;
+    $("rowMin").style.display = loop ? "" : "none";
+    $("rowRest").style.display = loop ? "none" : "";
+    $("rowSets").style.display = loop ? "none" : "";
+    $("rowCount").style.display = loop ? "none" : "";
+    $("modeHint").textContent = loop
+      ? "休憩なしで、上の種目を順番に何周でも繰り返します。各種目の「秒」は、次の種目に切り替わるまでの時間です。"
+      : "種目ごとに休憩をはさみ、決めたセット数だけ繰り返します。";
+    renderTotal();
+  }
+  $("mode").addEventListener("change", function () { state.mode = $("mode").value; save(); applyMode(); });
+  [["restSec", 0, 600, 10], ["sets", 1, 20, 3], ["countIn", 0, 30, 5], ["minutes", 0, 600, 30]].forEach(function (s) {
     var el = $(s[0]);
     el.value = state[s[0]];
     el.addEventListener("change", function () {
@@ -273,7 +305,7 @@
     window.onYouTubeIframeAPIReady = function () {
       player = new YT.Player("player", {
         width: "100%", height: "100%",
-        playerVars: { playsinline: 1, rel: 0, modestbranding: 1, controls: 0, origin: location.origin },
+        playerVars: (function () { var v = { playsinline: 1, rel: 0, modestbranding: 1, controls: 0 }; if (/^https?:$/.test(location.protocol)) v.origin = location.origin; return v; })(),
         events: {
           onReady: function () {
             playerReady = true;
@@ -287,10 +319,14 @@
             }
           },
           onError: function (e) {
-            var msg = (e.data === 101 || e.data === 150 || e.data === 153)
+            var msg = e.data === 153
+              ? (location.protocol === "file:"
+                  ? "ファイルのまま開いているため再生できません。GitHub Pagesの公開URL（https://〜.github.io/loop-training/）で開いてください。"
+                  : "YouTubeの設定エラー(153)です。この動画が埋め込み不可か、他のURLの動画で試してください。")
+              : (e.data === 101 || e.data === 150)
               ? "この動画は投稿者が埋め込み再生を許可していないため、ここでは再生できません。"
               : "動画を読み込めませんでした（エラー " + e.data + "）。URLを確認してください。";
-            $("curMeta").textContent = msg;
+            run.err = msg; $("curMeta").textContent = msg;
           }
         }
       });
@@ -320,9 +356,12 @@
   // ---------- 実行の流れ ----------
   var run = { active: false, steps: [], idx: 0, phase: "count", remain: 0, dur: 0, paused: false, last: 0, timer: null, lastBeep: -1 };
 
+  function rst() { return state.mode === "loop" ? 0 : state.restSec; }
+  function cin() { return state.mode === "loop" ? 0 : state.countIn; }
   function buildSteps() {
     var items = validItems(), steps = [];
-    for (var s = 0; s < state.sets; s++) {
+    var rounds = state.mode === "loop" ? 1 : state.sets;
+    for (var s = 0; s < rounds; s++) {
       items.forEach(function (it, i) {
         steps.push({ id: videoId(it.url), name: it.name || ("種目" + (i + 1)), sec: it.sec, set: s + 1, pos: i + 1, of: items.length });
       });
@@ -335,7 +374,7 @@
     keepAwake();
     run.steps = buildSteps();
     if (!run.steps.length) return;
-    run.active = true; run.paused = false; run.idx = 0;
+    run.active = true; run.paused = false; run.idx = 0; run.elapsed = 0; run.lap = 1; run.err = "";
     $("setup").style.display = "none";
     $("run").style.display = "block";
     $("done").style.display = "none";
@@ -345,7 +384,7 @@
     loadApi(function () {
       player.cueVideoById(run.steps[0].id);
       applyMute();
-      if (state.countIn > 0) setPhase("count", state.countIn);
+      if (cin() > 0) setPhase("count", cin());
       else beginWork(true);
     });
     // 最初のタップ中にプレーヤーを触っておく（iPhone対策）
@@ -360,6 +399,7 @@
 
   function beginWork(first) {
     var st = run.steps[run.idx];
+    run.err = "";
     setPhase("work", st.sec);
     beep(880, 0.35);
     if (first) player.cueVideoById(st.id);
@@ -369,12 +409,20 @@
   }
 
   function next() {
-    if (run.idx >= run.steps.length - 1) { finish(); return; }
+    if (run.idx >= run.steps.length - 1) {
+      if (state.mode === "loop") { run.idx = -1; run.lap++; }
+      else { finish(); return; }
+    }
     run.idx++;
-    if (state.restSec > 0) {
+    if (state.mode === "loop" && run.steps.length === 1) {
+      player.seekTo(0, true); player.playVideo();
+      setPhase("work", run.steps[0].sec); beep(880, 0.2);
+      return;
+    }
+    if (rst() > 0) {
       player.pauseVideo();
       player.cueVideoById(run.steps[run.idx].id); // 次の動画を表示しておく
-      setPhase("rest", state.restSec);
+      setPhase("rest", rst());
       beep(520, 0.5);
     } else {
       beginWork(false);
@@ -393,12 +441,15 @@
     beep(660, 0.25); setTimeout(function () { beep(990, 0.5); }, 280);
     document.querySelector(".stage").style.display = "none";
     $("done").style.display = "block";
-    $("doneMeta").textContent = state.sets + "セット完了";
+    $("doneMeta").textContent = state.mode === "loop"
+      ? Math.round(run.elapsed / 60) + "分間、続けました（" + run.lap + "周目まで）"
+      : state.sets + "セット完了";
     $("curName").textContent = ""; $("curMeta").textContent = "";
     $("timer").textContent = ""; $("barFill").style.width = "100%";
   }
 
   function stop() {
+    exitFs();
     run.active = false;
     clearInterval(run.timer);
     try { player.stopVideo(); } catch (e) {}
@@ -415,6 +466,8 @@
       var now = performance.now(), dt = (now - run.last) / 1000;
       run.last = now;
       if (!run.active || run.paused || !playerReady) return;
+      run.elapsed += dt;
+      if (state.mode === "loop" && state.minutes > 0 && run.elapsed >= state.minutes * 60) { finish(); return; }
       run.remain -= dt;
       var whole = Math.ceil(run.remain);
       if (whole <= 3 && whole >= 1 && whole !== run.lastBeep) { run.lastBeep = whole; beep(660, 0.12); }
@@ -442,7 +495,9 @@
       $("ovNext").textContent = "次：" + st.name + "（" + st.sec + "秒）";
       $("curName").textContent = run.phase === "count" ? "準備" : "休憩";
     }
-    $("curMeta").textContent = "セット " + st.set + "/" + state.sets + "　・　種目 " + st.pos + "/" + st.of;
+    $("curMeta").textContent = run.err || (state.mode === "loop"
+      ? run.lap + "周目　・　種目 " + st.pos + "/" + st.of + "　・　経過 " + fmt(run.elapsed)
+      : "セット " + st.set + "/" + state.sets + "　・　種目 " + st.pos + "/" + st.of);
     tm.textContent = fmt(run.remain);
     var p = run.dur ? (1 - run.remain / run.dur) * 100 : 0;
     var bar = $("barFill");
@@ -473,6 +528,35 @@
     applyMute();
   };
 
+  // ---------- 全画面（iPhoneなど本物の全画面が使えない端末では画面いっぱい表示に切り替え） ----------
+  function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement; }
+  function exitFs() {
+    try {
+      if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } catch (e) {}
+    $("run").classList.remove("full");
+    $("fsBtn").textContent = "⛶ 全画面";
+  }
+  function toggleFs() {
+    var el = $("run");
+    if (fsEl() || el.classList.contains("full")) { exitFs(); return; }
+    el.classList.add("full");
+    $("fsBtn").textContent = "⛶ 全画面を終了";
+    window.scrollTo(0, 0); el.scrollTop = 0;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) { try { var r = req.call(el); if (r && r.catch) r.catch(function () {}); } catch (e) {} }
+  }
+  function onFsChange() {
+    if (!fsEl() && $("run").classList.contains("full") && !run.pseudo) {
+      // 本物の全画面が Esc 等で閉じられた場合は、画面いっぱい表示も解除
+      $("run").classList.remove("full"); $("fsBtn").textContent = "⛶ 全画面";
+    }
+  }
+  document.addEventListener("fullscreenchange", onFsChange);
+  document.addEventListener("webkitfullscreenchange", onFsChange);
+  $("fsBtn").onclick = toggleFs;
+
+  applyMode();
   renderList();
 })();
 </script>
