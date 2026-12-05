@@ -43,6 +43,9 @@
   .c-list { border-left: 5px solid var(--list); }
   .c-menu { border-left: 5px solid var(--accent); }
   .c-cfg { border-left: 5px solid var(--cfg); }
+  .c-xfer { border-left: 5px solid var(--sub); }
+  textarea { font: inherit; font-size: 14px; color: var(--ink); background: transparent; width: 100%;
+    border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; resize: vertical; }
   .footer { text-align: center; margin-top: 26px; }
   .footer a { color: var(--sub); }
   .timer.count { color: var(--count); }
@@ -104,6 +107,8 @@
 <!-- 設定画面 -->
 <section id="setup">
   <h1>ループトレーニング</h1>
+  <p id="total" class="hint" style="text-align:center;margin:0 0 8px"></p>
+  <button id="startBtn" class="primary">スタート</button>
 
   <h2 class="t-list">リスト（ジャンル）</h2>
   <div class="card c-list">
@@ -127,9 +132,14 @@
   </div>
   <p id="modeHint" class="hint"></p>
 
-  <p id="total" class="hint" style="text-align:center"></p>
-  <button id="startBtn" class="primary">スタート</button>
-  <p class="hint">メニューはこの端末のブラウザに保存されます。</p>
+  <h2>メニューの移動（PC ⇔ スマホ）</h2>
+  <div class="card c-xfer">
+    <div class="row"><button id="xCopyCur">このリストをコピー</button><button id="xCopyAll">全リストをコピー</button></div>
+    <div class="row"><textarea id="xfer" rows="4" placeholder="コピーした文字が、ここに出ます。移したいときは、この欄に貼り付けて、下のボタンを押してください。" spellcheck="false"></textarea></div>
+    <div class="row"><button id="xAdd">追加で読み込む</button><button id="xReplace">すべて置き換えて読み込む</button></div>
+    <p class="hint" id="xMsg" style="margin:6px 0 0"></p>
+  </div>
+  <p class="hint">メニューはこの端末のブラウザに保存されます。端末を移すときは、上の「コピー」を使ってください。</p>
   <p class="hint footer"><a href="https://github.com/WQuinoa-ai/loop-training/upload/main" target="_blank" rel="noopener">更新用リンク（GitHubのアップロード画面を開く）</a></p>
 </section>
 
@@ -268,7 +278,7 @@
     sel.innerHTML = "";
     state.lists.forEach(function (l) {
       var o = document.createElement("option");
-      o.value = l.id; o.textContent = l.name + "（" + l.items.length + "）";
+      o.value = l.id; o.textContent = l.name + "　・" + l.items.length + "本";
       sel.appendChild(o);
     });
     sel.value = state.current;
@@ -701,6 +711,75 @@
   document.addEventListener("fullscreenchange", onFsChange);
   document.addEventListener("webkitfullscreenchange", onFsChange);
   $("fsBtn").onclick = toggleFs;
+
+  // ---------- メニューのコピー／読み込み ----------
+  function exportData(all) {
+    var lists = all ? state.lists : [cur()];
+    return JSON.stringify({ app: "loop-training", v: 1, lists: lists.map(function (l) {
+      return { name: l.name, items: l.items, cfg: l.cfg };
+    }) });
+  }
+  function xmsg(t) { $("xMsg").textContent = t; }
+  function copyOut(all) {
+    var text = exportData(all), ta = $("xfer");
+    ta.value = text; ta.focus(); ta.select();
+    var done = function () { xmsg((all ? "全リスト" : "「" + cur().name + "」") + "をコピーしました。移動先で、貼り付けて読み込んでください。"); };
+    var fail = function () { xmsg("自動コピーできませんでした。枠の文字を選択して、手動でコピーしてください。"); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fail);
+      else { document.execCommand("copy") ? done() : fail(); }
+    } catch (e) { fail(); }
+  }
+  function cleanList(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    var items = (Array.isArray(raw.items) ? raw.items : []).slice(0, 100).map(function (it, i) {
+      it = it || {};
+      return {
+        name: String(it.name == null ? "" : it.name).slice(0, 60),
+        url: String(it.url == null ? "" : it.url).slice(0, 300),
+        sec: clampInt(it.sec, 3, 3600, 30)
+      };
+    });
+    var c = raw.cfg || {};
+    return {
+      id: "l" + Date.now() + "_" + Math.floor(Math.random() * 1e6),
+      name: String(raw.name == null ? "" : raw.name).trim().slice(0, 40) || "読み込んだリスト",
+      items: items.length ? items : [{ name: "動画1", url: "", sec: 30 }],
+      cfg: {
+        mode: c.mode === "interval" ? "interval" : "loop",
+        minutes: clampInt(c.minutes, 0, 600, 30),
+        restSec: clampInt(c.restSec, 0, 600, 10),
+        sets: clampInt(c.sets, 1, 20, 3),
+        countIn: clampInt(c.countIn, 0, 30, 5)
+      }
+    };
+  }
+  function importIn(replaceAll) {
+    var text = $("xfer").value.trim();
+    if (!text) { xmsg("読み込む文字が、枠に入っていません。"); return; }
+    var data;
+    try { data = JSON.parse(text); } catch (e) { xmsg("読み込めませんでした。コピーした文字を、そのまま貼り付けてください。"); return; }
+    if (!data || data.app !== "loop-training" || !Array.isArray(data.lists)) { xmsg("このアプリから、コピーした文字ではありません。"); return; }
+    var lists = data.lists.slice(0, 50).map(cleanList).filter(Boolean);
+    if (!lists.length) { xmsg("リストが見つかりませんでした。"); return; }
+    if (replaceAll) {
+      if (!confirm("今のリストをすべて消して、読み込んだ内容に置き換えます。よろしいですか？（元に戻せません）")) return;
+      state.lists = lists;
+    } else {
+      lists.forEach(function (l) {
+        var base = l.name, n = 2;
+        while (state.lists.some(function (x) { return x.name === l.name; })) l.name = base + " " + n++;
+        state.lists.push(l);
+      });
+    }
+    state.current = lists[0].id;
+    save(); renderLists(); renderList(); syncSettings();
+    xmsg(lists.length + "件のリストを読み込みました。");
+  }
+  $("xCopyCur").onclick = function () { copyOut(false); };
+  $("xCopyAll").onclick = function () { copyOut(true); };
+  $("xAdd").onclick = function () { importIn(false); };
+  $("xReplace").onclick = function () { importIn(true); };
 
   function syncSettings() {
     ["restSec", "sets", "countIn", "minutes"].forEach(function (k) { $(k).value = state[k]; });
