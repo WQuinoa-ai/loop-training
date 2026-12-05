@@ -134,6 +134,16 @@
 
   <h2>メニューの移動（PC ⇔ スマホ）</h2>
   <div class="card c-xfer">
+    <div class="row"><span>リンクで送る（おすすめ）</span>
+      <select id="xScope" style="flex:1;min-width:0"><option value="cur">今のリスト</option><option value="all">全リスト</option></select></div>
+    <div class="row" style="flex-wrap:wrap">
+      <button id="xMail">メールアプリで送る</button>
+      <button id="xGmail">Gmailで書く</button>
+      <button id="xShare" style="display:none">共有（LINEなど）</button>
+      <button id="xLink">リンクをコピー</button>
+    </div>
+    <p class="hint" style="margin:4px 0 12px">受け取った側で、リンクを開くと「読み込みますか？」と出ます。「OK」で追加されます。</p>
+    <div class="row"><span class="small">文字でコピーする方法（リンクが使えないとき）</span></div>
     <div class="row"><button id="xCopyCur">このリストをコピー</button><button id="xCopyAll">全リストをコピー</button></div>
     <div class="row"><textarea id="xfer" rows="4" placeholder="コピーした文字が、ここに出ます。移したいときは、この欄に貼り付けて、下のボタンを押してください。" spellcheck="false"></textarea></div>
     <div class="row"><button id="xAdd">追加で読み込む</button><button id="xReplace">すべて置き換えて読み込む</button></div>
@@ -781,12 +791,96 @@
   $("xAdd").onclick = function () { importIn(false); };
   $("xReplace").onclick = function () { importIn(true); };
 
+  // ---------- リンクで送る ----------
+  function b64enc(str) { return btoa(unescape(encodeURIComponent(str))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  function b64dec(b) {
+    b = b.replace(/-/g, "+").replace(/_/g, "/");
+    while (b.length % 4) b += "=";
+    return decodeURIComponent(escape(atob(b)));
+  }
+  function shortUrl(u) {
+    var r = parseSrc(u);
+    return r ? (r.k === "yt" ? "y:" : "p:") + r.id : u;
+  }
+  function longUrl(u) {
+    u = String(u == null ? "" : u);
+    if (u.indexOf("y:") === 0) return "https://youtu.be/" + u.slice(2);
+    if (u.indexOf("p:") === 0) return "https://www.pinterest.com/pin/" + u.slice(2) + "/";
+    return u;
+  }
+  function makeLink() {
+    var all = $("xScope").value === "all";
+    var lists = (all ? state.lists : [cur()]).map(function (l) {
+      var c = l.cfg || {};
+      return { n: l.name, i: l.items.map(function (it) { return [it.name, shortUrl(it.url), it.sec]; }),
+               c: [c.mode === "interval" ? 1 : 0, c.minutes, c.restSec, c.sets, c.countIn] };
+    });
+    return location.origin.replace(/^null$/, "") + location.pathname + "#import=" + b64enc(JSON.stringify({ a: "lt", l: lists }));
+  }
+  var MAIL_SUBJECT = "ループトレーニングのメニュー";
+  function mailBody(link) { return "スマホでこのリンクを開くと、メニューを読み込めます。\n\n" + link + "\n"; }
+  function linkNote(link) { if (link.length > 1800) xmsg("リンクが長いため、メールで途中が切れることがあります。切れたときは、下の文字コピーを使ってください。"); else xmsg(""); }
+  $("xMail").onclick = function () {
+    var link = makeLink(); linkNote(link);
+    location.href = "mailto:?subject=" + encodeURIComponent(MAIL_SUBJECT) + "&body=" + encodeURIComponent(mailBody(link));
+  };
+  $("xGmail").onclick = function () {
+    var link = makeLink(); linkNote(link);
+    window.open("https://mail.google.com/mail/?view=cm&fs=1&su=" + encodeURIComponent(MAIL_SUBJECT) + "&body=" + encodeURIComponent(mailBody(link)), "_blank");
+  };
+  $("xLink").onclick = function () {
+    var link = makeLink(), ta = $("xfer");
+    ta.value = link; ta.focus(); ta.select();
+    var ok = function () { xmsg("リンクをコピーしました。メールやLINEに貼り付けて、送ってください。"); linkNote(link); };
+    var ng = function () { xmsg("自動コピーできませんでした。枠のリンクを、手動でコピーしてください。"); };
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(ok, ng);
+      else { document.execCommand("copy") ? ok() : ng(); }
+    } catch (e) { ng(); }
+  };
+  if (navigator.share) {
+    $("xShare").style.display = "";
+    $("xShare").onclick = function () {
+      var link = makeLink(); linkNote(link);
+      navigator.share({ title: MAIL_SUBJECT, text: "スマホでこのリンクを開くと、メニューを読み込めます。", url: link }).catch(function () {});
+    };
+  }
+  function handleImportHash() {
+    var m = location.hash.match(/^#import=([A-Za-z0-9_-]+)$/);
+    if (!m) return;
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+    var lists;
+    try {
+      var d = JSON.parse(b64dec(m[1]));
+      if (!d || d.a !== "lt" || !Array.isArray(d.l)) throw new Error("bad");
+      lists = d.l.slice(0, 50).map(function (x) {
+        var c = x.c || [];
+        return cleanList({ name: x.n, items: (x.i || []).map(function (a) { return { name: a[0], url: longUrl(a[1]), sec: a[2] }; }),
+          cfg: { mode: c[0] ? "interval" : "loop", minutes: c[1], restSec: c[2], sets: c[3], countIn: c[4] } });
+      }).filter(Boolean);
+    } catch (e) { xmsg("リンクの内容を読み込めませんでした。リンクが途中で切れていないか、確認してください。"); return; }
+    if (!lists.length) { xmsg("リストが見つかりませんでした。"); return; }
+    var total = lists.reduce(function (a, l) { return a + l.items.length; }, 0);
+    var names = lists.slice(0, 3).map(function (l) { return "「" + l.name + "」"; }).join("");
+    if (!confirm(names + (lists.length > 3 ? "ほか" : "") + "（" + lists.length + "件・動画" + total + "本）を、追加で読み込みますか？")) return;
+    lists.forEach(function (l) {
+      var base = l.name, n = 2;
+      while (state.lists.some(function (x) { return x.name === l.name; })) l.name = base + " " + n++;
+      state.lists.push(l);
+    });
+    state.current = lists[0].id;
+    save(); renderLists(); renderList(); syncSettings();
+    xmsg(lists.length + "件のリストを読み込みました。");
+  }
+  window.addEventListener("hashchange", handleImportHash);
+
   function syncSettings() {
     ["restSec", "sets", "countIn", "minutes"].forEach(function (k) { $(k).value = state[k]; });
     applyMode();
   }
   syncSettings();
   renderList();
+  setTimeout(handleImportHash, 300);
 })();
 </script>
 </body>
