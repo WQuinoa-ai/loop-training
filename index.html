@@ -123,7 +123,7 @@
   <h2 id="menuTitle" class="t-menu">メニュー（上から順に再生）</h2>
   <div id="list"></div>
   <button id="addBtn" style="width:100%">＋ 種目を追加</button>
-  <p class="hint">YouTubeのURL（ショート・通常動画どちらも可）か、PinterestのピンのURL（pinterest.com/pin/数字/ の形）を貼り付けて、何秒やるかを入れてください。動画は指定の秒数のあいだループ再生され、終わると次の種目へ進みます。</p>
+  <p class="hint">YouTubeのURL（ショート・通常動画どちらも可）を貼り付けて、何秒やるかを入れてください。自動でループできるのはYouTubeだけです。Pinterestなど他サイトのURLも入れられますが、再生ボタンを自分で押す必要があり、ループもしません。枠が赤いのは、URLが読み取れないときです。動画は指定の秒数のあいだループ再生され、終わると次の種目へ進みます。</p>
 
   <h2 id="cfgTitle" class="t-cfg">このリストの設定</h2>
   <div class="card settings c-cfg">
@@ -336,7 +336,7 @@
         '<input class="nm" placeholder="種目名" value="">' +
         '<input class="sec" type="number" inputmode="numeric" min="3" max="3600">' +
         '<span class="small" style="flex:none">秒</span></div>' +
-        '<div class="row"><input class="url" placeholder="YouTube または Pinterest のURL" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+        '<div class="row"><input class="url" placeholder="YouTube のURL（おすすめ）" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">' +
         '<button class="icon up" aria-label="上へ">↑</button>' +
         '<button class="icon down" aria-label="下へ">↓</button>' +
         '<button class="icon del" aria-label="削除">✕</button></div>';
