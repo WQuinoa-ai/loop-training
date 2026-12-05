@@ -44,6 +44,10 @@
   .c-menu { border-left: 5px solid var(--accent); }
   .c-cfg { border-left: 5px solid var(--cfg); }
   .c-xfer { border-left: 5px solid var(--sub); }
+  .sub { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 15px; }
+  .tag { font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--ok); color: #fff; }
+  .tag.gray { background: var(--sub); }
+  .sep { border-top: 1px dashed var(--line); margin: 14px 0 12px; }
   textarea { font: inherit; font-size: 14px; color: var(--ink); background: transparent; width: 100%;
     border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; resize: vertical; }
   .footer { text-align: center; margin-top: 26px; }
@@ -134,7 +138,8 @@
 
   <h2>メニューの移動（PC ⇔ スマホ）</h2>
   <div class="card c-xfer">
-    <div class="row"><span>リンクで送る（おすすめ）</span>
+    <div class="sub"><b>① リンクで送る</b><i class="tag">おすすめ</i></div>
+    <div class="row"><span class="small" style="flex:none">送る範囲</span>
       <select id="xScope" style="flex:1;min-width:0"><option value="cur">今のリスト</option><option value="all">全リスト</option></select></div>
     <div class="row" style="flex-wrap:wrap">
       <button id="xMail">メールアプリで送る</button>
@@ -142,10 +147,16 @@
       <button id="xShare" style="display:none">共有（LINEなど）</button>
       <button id="xLink">リンクをコピー</button>
     </div>
-    <p class="hint" style="margin:4px 0 12px">受け取った側で、リンクを開くと「読み込みますか？」と出ます。「OK」で追加されます。</p>
-    <div class="row"><span class="small">文字でコピーする方法（リンクが使えないとき）</span></div>
+    <p class="hint" style="margin:6px 0 0">受け取った側で、リンクを開くと「読み込みますか？」と出ます。「OK」で追加されます。</p>
+
+    <div class="sep"></div>
+    <div class="sub"><b>② 文字でコピーして送る</b><i class="tag gray">リンクが使えないとき</i></div>
     <div class="row"><button id="xCopyCur">このリストをコピー</button><button id="xCopyAll">全リストをコピー</button></div>
-    <div class="row"><textarea id="xfer" rows="4" placeholder="コピーした文字が、ここに出ます。移したいときは、この欄に貼り付けて、下のボタンを押してください。" spellcheck="false"></textarea></div>
+
+    <div class="sep"></div>
+    <div class="sub"><b>③ 受け取る（貼り付けて読み込む）</b></div>
+    <div class="row"><textarea id="xfer" rows="4" placeholder="②でコピーした文字を、ここに貼り付けてください。" spellcheck="false"></textarea></div>
+    <p class="hint" style="margin:4px 0 0">①のリンクや②の文字は、コピーしたときに、この枠にも表示されます。</p>
     <div class="row"><button id="xAdd">追加で読み込む</button><button id="xReplace">すべて置き換えて読み込む</button></div>
     <p class="hint" id="xMsg" style="margin:6px 0 0"></p>
   </div>
