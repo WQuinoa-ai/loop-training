@@ -60,6 +60,9 @@
   }
   #pinWrap { background: #fff; }
   #pinFrame { border: 0; background: #fff; }
+  /* Pinterestの埋め込みは固定サイズなので、枠の幅に合わせて拡大縮小する */
+  #pinWrap #pinFrame { position: absolute !important; left: 0; top: 0; inset: auto;
+    width: 400px !important; height: 711px !important; transform-origin: 0 0; }
   .stage > div, .stage iframe { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
   .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
     justify-content: center; background: rgba(20, 60, 120, .82); color: #fff; text-align: center; padding: 16px; }
@@ -89,12 +92,18 @@
 <section id="setup">
   <h1>ループトレーニング</h1>
 
-  <h2>メニュー（上から順に再生）</h2>
+  <h2>リスト（ジャンル）</h2>
+  <div class="card">
+    <div class="row"><select id="listSel" style="flex:1;min-width:0"></select></div>
+    <div class="row"><button id="listNew">＋ 新規リスト</button><button id="listRen">名前変更</button><button id="listDel">削除</button></div>
+  </div>
+
+  <h2 id="menuTitle">メニュー（上から順に再生）</h2>
   <div id="list"></div>
   <button id="addBtn" style="width:100%">＋ 種目を追加</button>
   <p class="hint">YouTubeのURL（ショート・通常動画どちらも可）か、PinterestのピンのURL（pinterest.com/pin/数字/ の形）を貼り付けて、何秒やるかを入れてください。動画は指定の秒数のあいだループ再生され、終わると次の種目へ進みます。</p>
 
-  <h2>全体の設定</h2>
+  <h2 id="cfgTitle">このリストの設定</h2>
   <div class="card settings">
     <div class="row"><span>モード</span>
       <select id="mode"><option value="loop">途切れなくループ</option><option value="interval">インターバル</option></select></div>
@@ -159,21 +168,56 @@
   // ---------- 保存（使えないブラウザでも動くように） ----------
   var KEY = "loopTraining.v1";
   var DEFAULT = {
-    items: [
+    lists: [{ id: "l1", name: "トレーニング", items: [
       { name: "種目1", url: "https://m.youtube.com/shorts/5xOwzKxCKRo", sec: 30 },
       { name: "種目2", url: "https://m.youtube.com/shorts/Heu_f6Oudd4", sec: 30 }
-    ],
+    ] }],
+    current: "l1",
     restSec: 10, sets: 3, countIn: 5, mode: "loop", minutes: 30
   };
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) { var d = JSON.parse(raw); if (d && Array.isArray(d.items)) return d; }
+      if (raw) {
+        var d = JSON.parse(raw);
+        if (d && (Array.isArray(d.items) || Array.isArray(d.lists))) {
+          if (!Array.isArray(d.lists)) { d.lists = [{ id: "l1", name: "トレーニング", items: d.items }]; d.current = "l1"; }
+          delete d.items;
+          return d;
+        }
+      }
     } catch (e) {}
     return JSON.parse(JSON.stringify(DEFAULT));
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
   var state = load();
+  if (!state.lists.length) state.lists.push({ id: "l1", name: "トレーニング", items: [] });
+  if (!state.lists.some(function (l) { return l.id === state.current; })) state.current = state.lists[0].id;
+  function cur() {
+    for (var i = 0; i < state.lists.length; i++) if (state.lists[i].id === state.current) return state.lists[i];
+    return state.lists[0];
+  }
+  // 以降のコードは state.items で「今選んでいるリストの種目」を扱う（保存対象には含めない）
+  Object.defineProperty(state, "items", {
+    get: function () { return cur().items; },
+    set: function (v) { cur().items = v; }
+  });
+  // 再生の設定もリストごとに持つ（古い保存データは、全体の設定を各リストへコピーして引き継ぐ）
+  var CFG_KEYS = ["restSec", "sets", "countIn", "mode", "minutes"];
+  var CFG_DEF = { restSec: 10, sets: 3, countIn: 5, mode: "loop", minutes: 30 };
+  state.lists.forEach(function (l) {
+    if (!l.cfg) {
+      l.cfg = {};
+      CFG_KEYS.forEach(function (k) { l.cfg[k] = (state[k] !== undefined ? state[k] : CFG_DEF[k]); });
+    }
+  });
+  CFG_KEYS.forEach(function (k) {
+    delete state[k];
+    Object.defineProperty(state, k, {
+      get: function () { var v = cur().cfg[k]; return v === undefined ? CFG_DEF[k] : v; },
+      set: function (v) { cur().cfg[k] = v; }
+    });
+  });
   if (state.mode !== "interval") state.mode = "loop";
   if (typeof state.minutes !== "number") state.minutes = 30;
 
@@ -205,6 +249,37 @@
   }
 
   // ---------- 設定画面 ----------
+  function renderLists() {
+    var sel = $("listSel");
+    sel.innerHTML = "";
+    state.lists.forEach(function (l) {
+      var o = document.createElement("option");
+      o.value = l.id; o.textContent = l.name + "（" + l.items.length + "）";
+      sel.appendChild(o);
+    });
+    sel.value = state.current;
+    $("menuTitle").textContent = "メニュー：" + cur().name + "（上から順に再生）";
+  }
+  $("listSel").addEventListener("change", function () { state.current = $("listSel").value; save(); renderLists(); renderList(); syncSettings(); });
+  $("listNew").onclick = function () {
+    var name = prompt("新しいリストの名前（例：ダンス、語学）");
+    if (!name || !name.trim()) return;
+    var id = "l" + Date.now();
+    state.lists.push({ id: id, name: name.trim(), items: [{ name: "動画1", url: "", sec: 30 }], cfg: JSON.parse(JSON.stringify(CFG_DEF)) });
+    state.current = id; save(); renderLists(); renderList(); syncSettings();
+  };
+  $("listRen").onclick = function () {
+    var name = prompt("リストの名前", cur().name);
+    if (!name || !name.trim()) return;
+    cur().name = name.trim(); save(); renderLists();
+  };
+  $("listDel").onclick = function () {
+    if (state.lists.length <= 1) { alert("最後のリストは削除できません。"); return; }
+    if (!confirm("リスト「" + cur().name + "」を削除しますか？（元に戻せません）")) return;
+    state.lists = state.lists.filter(function (l) { return l.id !== state.current; });
+    state.current = state.lists[0].id; save(); renderLists(); renderList(); syncSettings();
+  };
+
   function renderList() {
     var list = $("list");
     list.innerHTML = "";
@@ -235,6 +310,7 @@
       list.appendChild(card);
     });
     renderTotal();
+    if ($("listSel")) renderLists();
   }
   function move(i, d) {
     var j = i + d;
@@ -276,7 +352,6 @@
   $("mode").addEventListener("change", function () { state.mode = $("mode").value; save(); applyMode(); });
   [["restSec", 0, 600, 10], ["sets", 1, 20, 3], ["countIn", 0, 30, 5], ["minutes", 0, 600, 30]].forEach(function (s) {
     var el = $(s[0]);
-    el.value = state[s[0]];
     el.addEventListener("change", function () {
       state[s[0]] = clampInt(el.value, s[1], s[2], s[3]); el.value = state[s[0]]; save(); renderTotal();
     });
@@ -374,6 +449,12 @@
   }
 
   // ---------- 表示の切り替え（YouTube / Pinterest） ----------
+  function fitPin() {
+    var w = $("pinWrap").clientWidth;
+    if (w) $("pinFrame").style.transform = "scale(" + (w / 400) + ")";
+  }
+  window.addEventListener("resize", fitPin);
+  if (window.ResizeObserver) new ResizeObserver(fitPin).observe($("pinWrap"));
   function stopPin() {
     $("pinFrame").src = "about:blank";
     $("pinWrap").style.display = "none";
@@ -384,6 +465,7 @@
       try { player.pauseVideo(); } catch (e) {}
       $("player").style.display = "none";
       $("pinWrap").style.display = "block";
+      fitPin();
       $("pinOpen").href = "https://www.pinterest.com/pin/" + st.id + "/";
       $("pinFrame").src = "https://assets.pinterest.com/ext/embed.html?id=" + st.id;
     } else {
@@ -604,7 +686,11 @@
   document.addEventListener("webkitfullscreenchange", onFsChange);
   $("fsBtn").onclick = toggleFs;
 
-  applyMode();
+  function syncSettings() {
+    ["restSec", "sets", "countIn", "minutes"].forEach(function (k) { $(k).value = state[k]; });
+    applyMode();
+  }
+  syncSettings();
   renderList();
 })();
 </script>
