@@ -58,6 +58,8 @@
     #run.full .side { width: 360px; flex: none; }
     #run.full .timer { font-size: 88px; }
   }
+  #pinWrap { background: #fff; }
+  #pinFrame { border: 0; background: #fff; }
   .stage > div, .stage iframe { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
   .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
     justify-content: center; background: rgba(20, 60, 120, .82); color: #fff; text-align: center; padding: 16px; }
@@ -90,7 +92,7 @@
   <h2>メニュー（上から順に再生）</h2>
   <div id="list"></div>
   <button id="addBtn" style="width:100%">＋ 種目を追加</button>
-  <p class="hint">YouTubeのURL（ショート・通常動画どちらも可）を貼り付けて、何秒やるかを入れてください。動画は指定の秒数のあいだループ再生され、終わると次の種目へ進みます。</p>
+  <p class="hint">YouTubeのURL（ショート・通常動画どちらも可）か、PinterestのピンのURL（pinterest.com/pin/数字/ の形）を貼り付けて、何秒やるかを入れてください。動画は指定の秒数のあいだループ再生され、終わると次の種目へ進みます。</p>
 
   <h2>全体の設定</h2>
   <div class="card settings">
@@ -112,6 +114,7 @@
 <section id="run">
   <div class="stage">
     <div id="player"></div>
+    <div id="pinWrap" style="display:none"><iframe id="pinFrame" title="Pinterest" allow="autoplay; fullscreen" referrerpolicy="strict-origin-when-cross-origin" src="about:blank"></iframe></div>
     <div id="overlay" class="overlay">
       <div id="ovLabel" class="lbl">休憩</div>
       <div id="ovNum" class="big">10</div>
@@ -120,6 +123,7 @@
   </div>
 
   <div class="side">
+  <div class="hint" id="pinNote" style="display:none;text-align:center">Pinterestの動画は、ここから再生・ループを操作できません。動かないときは <a id="pinOpen" target="_blank" rel="noopener">Pinterestで開く</a></div>
   <div class="notice" id="soundNotice"><button id="unmuteBtn">🔇 タップして音声をオン</button></div>
 
   <div class="status">
@@ -182,6 +186,13 @@
     return m ? m[1] : null;
   }
 
+  function parseSrc(url) {
+    var y = videoId(url);
+    if (y) return { k: "yt", id: y };
+    var m = (url || "").match(/pinterest\.[a-z.]+\/pin\/(\d+)/i);
+    return m ? { k: "pin", id: m[1] } : null;
+  }
+
   var $ = function (id) { return document.getElementById(id); };
   function clampInt(v, lo, hi, dflt) {
     var n = parseInt(v, 10);
@@ -205,13 +216,13 @@
         '<input class="nm" placeholder="種目名" value="">' +
         '<input class="sec" type="number" inputmode="numeric" min="3" max="3600">' +
         '<span class="small" style="flex:none">秒</span></div>' +
-        '<div class="row"><input class="url" placeholder="YouTubeのURL" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">' +
+        '<div class="row"><input class="url" placeholder="YouTube または Pinterest のURL" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false">' +
         '<button class="icon up" aria-label="上へ">↑</button>' +
         '<button class="icon down" aria-label="下へ">↓</button>' +
         '<button class="icon del" aria-label="削除">✕</button></div>';
       var nm = card.querySelector(".nm"), sec = card.querySelector(".sec"), url = card.querySelector(".url");
       nm.value = it.name || ""; sec.value = it.sec; url.value = it.url || "";
-      function mark() { url.classList.toggle("err", !!url.value.trim() && !videoId(url.value)); }
+      function mark() { url.classList.toggle("err", !!url.value.trim() && !parseSrc(url.value)); }
       mark();
       nm.addEventListener("input", function () { it.name = nm.value; save(); });
       sec.addEventListener("change", function () { it.sec = clampInt(sec.value, 3, 3600, 30); sec.value = it.sec; save(); renderTotal(); });
@@ -231,7 +242,7 @@
     var t = state.items[i]; state.items[i] = state.items[j]; state.items[j] = t;
     save(); renderList();
   }
-  function validItems() { return state.items.filter(function (it) { return videoId(it.url); }); }
+  function validItems() { return state.items.filter(function (it) { return parseSrc(it.url); }); }
   function renderTotal() {
     var items = validItems();
     var work = items.reduce(function (a, it) { return a + (it.sec || 0); }, 0);
@@ -348,7 +359,7 @@
   // iPhone では音声つき自動再生が止められることがある → 消音で再生して「音声オン」ボタンを出す
   function ensurePlaying() {
     setTimeout(function () {
-      if (!player || !run.active || run.paused || run.phase !== "work") return;
+      if (!player || !run.active || run.paused || run.phase !== "work" || run.steps[run.idx].kind === "pin") return;
       var st = player.getPlayerState();
       if (st !== YT.PlayerState.PLAYING && st !== YT.PlayerState.BUFFERING) {
         player.mute(); player.playVideo();
@@ -362,6 +373,32 @@
     $("muteBtn").textContent = userMuted ? "🔇 消音中" : "🔊 音声";
   }
 
+  // ---------- 表示の切り替え（YouTube / Pinterest） ----------
+  function stopPin() {
+    $("pinFrame").src = "about:blank";
+    $("pinWrap").style.display = "none";
+    $("player").style.display = "block";
+  }
+  function showStep(st) {
+    if (st.kind === "pin") {
+      try { player.pauseVideo(); } catch (e) {}
+      $("player").style.display = "none";
+      $("pinWrap").style.display = "block";
+      $("pinOpen").href = "https://www.pinterest.com/pin/" + st.id + "/";
+      $("pinFrame").src = "https://assets.pinterest.com/ext/embed.html?id=" + st.id;
+    } else {
+      $("pinWrap").style.display = "none";
+      $("pinFrame").src = "about:blank";
+      $("player").style.display = "block";
+      player.loadVideoById(st.id);
+    }
+  }
+  function restShow(st) {
+    try { player.pauseVideo(); } catch (e) {}
+    if (st.kind === "pin") { stopPin(); $("player").style.display = "none"; }
+    else { stopPin(); player.cueVideoById(st.id); }
+  }
+
   // ---------- 実行の流れ ----------
   var run = { active: false, steps: [], idx: 0, phase: "count", remain: 0, dur: 0, paused: false, last: 0, timer: null, lastBeep: -1 };
 
@@ -372,7 +409,7 @@
     var rounds = state.mode === "loop" ? 1 : state.sets;
     for (var s = 0; s < rounds; s++) {
       items.forEach(function (it, i) {
-        steps.push({ id: videoId(it.url), name: it.name || ("種目" + (i + 1)), sec: it.sec, set: s + 1, pos: i + 1, of: items.length });
+        steps.push({ id: parseSrc(it.url).id, kind: parseSrc(it.url).k, name: it.name || ("種目" + (i + 1)), sec: it.sec, set: s + 1, pos: i + 1, of: items.length });
       });
     }
     return steps;
@@ -391,13 +428,12 @@
     $("soundNotice").classList.remove("show");
     window.scrollTo(0, 0);
     loadApi(function () {
-      player.cueVideoById(run.steps[0].id);
       applyMute();
       if (cin() > 0) setPhase("count", cin());
       else beginWork(true);
     });
     // 最初のタップ中にプレーヤーを触っておく（iPhone対策）
-    if (playerReady) { player.cueVideoById(run.steps[0].id); }
+    if (playerReady && run.steps[0].kind === "yt") { player.cueVideoById(run.steps[0].id); }
     tickLoop();
   }
 
@@ -411,8 +447,7 @@
     run.err = "";
     setPhase("work", st.sec);
     beep(880, 0.35);
-    if (first) player.cueVideoById(st.id);
-    player.loadVideoById(st.id);
+    showStep(st);
     applyMute();
     ensurePlaying();
   }
@@ -424,13 +459,12 @@
     }
     run.idx++;
     if (state.mode === "loop" && run.steps.length === 1) {
-      player.seekTo(0, true); player.playVideo();
+      if (run.steps[0].kind === "pin") showStep(run.steps[0]); else { player.seekTo(0, true); player.playVideo(); }
       setPhase("work", run.steps[0].sec); beep(880, 0.2);
       return;
     }
     if (rst() > 0) {
-      player.pauseVideo();
-      player.cueVideoById(run.steps[run.idx].id); // 次の動画を表示しておく
+      restShow(run.steps[run.idx]);
       setPhase("rest", rst());
       beep(520, 0.5);
     } else {
@@ -445,7 +479,7 @@
   function finish() {
     run.active = false;
     clearInterval(run.timer);
-    try { player.stopVideo(); } catch (e) {}
+    try { player.stopVideo(); } catch (e) {} stopPin();
     try { if (wakeLock) wakeLock.release(); } catch (e) {}
     beep(660, 0.25); setTimeout(function () { beep(990, 0.5); }, 280);
     document.querySelector(".stage").style.display = "none";
@@ -461,7 +495,7 @@
     exitFs();
     run.active = false;
     clearInterval(run.timer);
-    try { player.stopVideo(); } catch (e) {}
+    try { player.stopVideo(); } catch (e) {} stopPin();
     try { if (wakeLock) wakeLock.release(); } catch (e) {}
     $("run").style.display = "none";
     $("setup").style.display = "block";
@@ -492,6 +526,7 @@
   function render() {
     var st = run.steps[run.idx]; if (!st) return;
     var ov = $("overlay"), tm = $("timer");
+    $("pinNote").style.display = (st.kind === "pin" && run.phase === "work") ? "block" : "none";
     if (run.phase === "work") {
       ov.classList.remove("show");
       tm.classList.remove("rest");
@@ -525,7 +560,11 @@
     if (!run.active) return;
     unlockAudio();
     run.paused = !run.paused;
-    if (run.phase === "work") { if (run.paused) player.pauseVideo(); else player.playVideo(); }
+    if (run.phase === "work") {
+      var cs = run.steps[run.idx];
+      if (cs.kind === "pin") { if (run.paused) stopPin(); else showStep(cs); }
+      else if (run.paused) player.pauseVideo(); else player.playVideo();
+    }
     render();
   };
   $("muteBtn").onclick = function () { userMuted = !userMuted; applyMute(); };
