@@ -53,56 +53,60 @@
   .footer { text-align: center; margin-top: 26px; }
   .footer a { color: var(--sub); }
   .timer.count { color: var(--count); }
-  .overlay.count { background: rgba(120, 80, 0, .86); }
   .num { font-weight: 700; color: var(--sub); width: 22px; flex: none; text-align: center; }
   .hint { font-size: 12px; color: var(--sub); margin-top: 6px; line-height: 1.6; }
   .settings .row { justify-content: space-between; }
   .settings input { width: 96px; text-align: right; }
 
-  /* 実行画面 */
-  #run { display: none; }
-  select { font: inherit; font-size: 16px; color: var(--ink); background: var(--card);
-    border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; }
-  .stage { position: relative; height: min(58vh, 640px); aspect-ratio: 9 / 16; max-width: 100%;
-    margin: 0 auto; background: #000; border-radius: 14px; overflow: hidden; }
-  #run.full { position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow: auto;
-    padding: 12px 14px; }
-  #run.full .stage { height: min(64vh, 820px); }
-  @media (min-width: 900px) {
-    body { max-width: 640px; }
-  }
-  #run.full .stage { height: min(70vh, 820px); }
-  @media (min-width: 800px) and (orientation: landscape) {
-    #run.full { display: flex !important; align-items: center; justify-content: center; gap: 36px; }
-    #run.full .stage { height: min(94vh, 1200px); flex: none; margin: 0; }
-    #run.full .side { width: 360px; flex: none; }
-    #run.full .timer { font-size: 88px; }
-  }
+  /* 実行画面（全端末で画面いっぱい。動画の外側の黒い余白に操作パネルを出す） */
+  #run { position: fixed; inset: 0; z-index: 50; background: #000; color: #fff; overflow: hidden;
+    visibility: hidden; pointer-events: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  #run.on { visibility: visible; pointer-events: auto; cursor: pointer; }
+  #panel, #panel button { cursor: default; }
+  #panel button { cursor: pointer; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 0; }
+  .seg button { flex: 1 1 auto; min-height: 44px; }
+  .seg button.on { background: var(--list); border-color: var(--list); color: #fff; font-weight: 700; }
+  #mode.seg button.on { background: var(--cfg); border-color: var(--cfg); }
+  #xScope.seg button.on { background: var(--sub); border-color: var(--sub); }
+  .stage { position: absolute; left: 0; top: 0; width: 200px; height: 200px; background: #000; overflow: hidden; }
   #pinWrap { background: #fff; }
   #pinFrame { border: 0; background: #fff; }
   /* Pinterestの埋め込みは固定サイズなので、枠の幅に合わせて拡大縮小する */
   #pinWrap #pinFrame { position: absolute !important; left: 0; top: 0; inset: auto;
     width: 400px !important; height: 711px !important; transform-origin: 0 0; }
   .stage > div, .stage iframe { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
-  .overlay { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center;
-    justify-content: center; background: rgba(20, 60, 120, .82); color: #fff; text-align: center; padding: 16px; }
-  .overlay.show { display: flex; }
-  .overlay .big { font-size: 72px; font-weight: 800; line-height: 1; }
-  .overlay .lbl { font-size: 18px; margin-bottom: 8px; }
-  .overlay .nx { font-size: 16px; margin-top: 14px; opacity: .9; }
-  .status { text-align: center; margin: 12px 0 4px; }
-  .status .name { font-size: 20px; font-weight: 700; }
-  .status .meta { font-size: 13px; color: var(--sub); margin-top: 2px; }
-  .timer { text-align: center; font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums;
-    line-height: 1.1; color: var(--accent); }
-  .timer.rest { color: var(--rest); }
-  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 6px 0 14px; }
-  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s linear; }
-  .controls { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
-  .controls button { min-width: 72px; }
-  .notice { display: none; margin: 10px 0 0; text-align: center; }
+  /* 余白の帯（動画には重ねない） */
+  #band { position: absolute; display: flex; align-items: center; justify-content: center; overflow: auto;
+    padding: 6px; color: #fff; }
+  #tabHint { color: #8a8a92; font-size: 13px; text-align: center; pointer-events: none; }
+  #band.open #tabHint { display: none; }
+  #panel { display: none; width: 100%; max-width: 560px; }
+  #band.open #panel { display: block; }
+  #panel .pstat { text-align: center; }
+  #panel .status { margin: 0; }
+  #panel .status .name { font-size: 17px; font-weight: 700; }
+  #panel .status .meta { font-size: 12px; color: #a8a8b0; margin-top: 2px; }
+  #panel .timer { font-size: 40px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--accent); }
+  #panel .timer.rest { color: var(--rest); }
+  #panel .timer.count { color: var(--count); }
+  #panel .bar { background: #333; margin: 6px 0 8px; }
+  #panel .controls { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  #panel .controls button { min-width: 44px; min-height: 44px; padding: 6px 10px; background: #26262b; border-color: #3a3a40; color: #fff; }
+  #panel .controls button { white-space: nowrap; }
+  #band.v #panel .controls button#stopBtn { grid-column: 1 / -1; }
+  #panel .controls button#stopBtn { background: #7a2a26; border-color: #a33a34; }
+  #panel .hint { color: #a8a8b0; }
+  #band.v #panel { max-width: 100%; }
+  #band.v #panel .controls { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+  #band.v #panel .controls button { min-width: 0; }
+  #band.v #panel .timer { font-size: 48px; }
+  #band.h #panel .pstat { display: flex; align-items: center; justify-content: center; gap: 14px; flex-wrap: wrap; }
+  #band.h #panel .timer { font-size: 32px; }
+  .notice { display: none; margin: 8px 0 0; text-align: center; }
   .notice.show { display: block; }
-  .done { display: none; text-align: center; padding: 30px 0; }
+  .done { display: none; text-align: center; padding: 20px 0; }
+  #backBtn { min-height: 44px; min-width: 120px; }
   .done .big { font-size: 26px; font-weight: 800; color: var(--ok); }
 </style>
 </head>
@@ -116,7 +120,7 @@
 
   <h2 class="t-list">リスト（ジャンル）</h2>
   <div class="card c-list">
-    <div class="row"><select id="listSel" style="flex:1;min-width:0"></select></div>
+    <div class="row"><div id="listSel" class="seg" role="radiogroup" aria-label="リスト"></div></div>
     <div class="row"><button id="listNew">＋ 新規リスト</button><button id="listRen">名前変更</button><button id="listDel">削除</button></div>
   </div>
 
@@ -128,7 +132,7 @@
   <h2 id="cfgTitle" class="t-cfg">このリストの設定</h2>
   <div class="card settings c-cfg">
     <div class="row"><span>モード</span>
-      <select id="mode"><option value="loop">途切れなくループ</option><option value="interval">インターバル</option></select></div>
+      <div id="mode" class="seg" role="radiogroup" aria-label="再生モード"><button type="button" data-v="loop">途切れなくループ</button><button type="button" data-v="interval">インターバル</button></div></div>
     <div class="row" id="rowMin"><span>続ける時間（分／0で止めるまで）</span><input id="minutes" type="number" inputmode="numeric" min="0" max="600"></div>
     <div class="row" id="rowRest"><span>種目の間の休憩（秒）</span><input id="restSec" type="number" inputmode="numeric" min="0" max="600"></div>
     <div class="row" id="rowSets"><span>セット数（メニューを何周するか）</span><input id="sets" type="number" inputmode="numeric" min="1" max="20"></div>
@@ -140,7 +144,7 @@
   <div class="card c-xfer">
     <div class="sub"><b>① リンクで送る</b><i class="tag">おすすめ</i></div>
     <div class="row"><span class="small" style="flex:none">送る範囲</span>
-      <select id="xScope" style="flex:1;min-width:0"><option value="cur">今のリスト</option><option value="all">全リスト</option></select></div>
+      <div id="xScope" class="seg" role="radiogroup" aria-label="送る範囲"><button type="button" data-v="cur" class="on">今のリスト</button><button type="button" data-v="all">全リスト</button></div></div>
     <div class="row" style="flex-wrap:wrap">
       <button id="xMail">メールアプリで送る</button>
       <button id="xGmail">Gmailで書く</button>
@@ -166,43 +170,37 @@
 
 <!-- 実行画面 -->
 <section id="run">
-  <div class="stage">
+  <div class="stage" id="stage">
     <div id="player"></div>
     <div id="pinWrap" style="display:none"><iframe id="pinFrame" title="Pinterest" allow="autoplay; fullscreen" referrerpolicy="strict-origin-when-cross-origin" src="about:blank"></iframe></div>
-    <div id="overlay" class="overlay">
-      <div id="ovLabel" class="lbl">休憩</div>
-      <div id="ovNum" class="big">10</div>
-      <div id="ovNext" class="nx"></div>
+  </div>
+  <div id="band" class="h">
+    <div id="tabHint">▲ ここを押すと操作パネル</div>
+    <div id="panel">
+      <div class="pstat">
+        <div class="status">
+          <div class="name" id="curName">—</div>
+          <div class="meta" id="curMeta"></div>
+        </div>
+        <div class="timer" id="timer">0</div>
+      </div>
+      <div class="bar"><i id="barFill"></i></div>
+      <div class="hint" id="pinNote" style="display:none;text-align:center">Pinterestの動画は、ここから再生・ループを操作できません。動かないときは <a id="pinOpen" target="_blank" rel="noopener" style="color:#9cf">Pinterestで開く</a></div>
+      <div class="notice" id="soundNotice"><button id="unmuteBtn">🔇 タップして音声をオン</button></div>
+      <div class="controls">
+        <button id="prevBtn" aria-label="前へ">⏮</button>
+        <button id="pauseBtn" aria-label="一時停止">⏸</button>
+        <button id="nextBtn" aria-label="次へ">⏭</button>
+        <button id="muteBtn" aria-label="音声">🔊</button>
+        <button id="fsBtn" aria-label="全画面">⛶</button>
+        <button id="stopBtn">■ 終了</button>
+      </div>
+      <div class="done" id="done">
+        <div class="big">おつかれさまでした！</div>
+        <p class="hint" id="doneMeta"></p>
+        <button id="backBtn">メニューに戻る</button>
+      </div>
     </div>
-  </div>
-
-  <div class="side">
-  <div class="hint" id="pinNote" style="display:none;text-align:center">Pinterestの動画は、ここから再生・ループを操作できません。動かないときは <a id="pinOpen" target="_blank" rel="noopener">Pinterestで開く</a></div>
-  <div class="notice" id="soundNotice"><button id="unmuteBtn">🔇 タップして音声をオン</button></div>
-
-  <div class="status">
-    <div class="name" id="curName">—</div>
-    <div class="meta" id="curMeta"></div>
-  </div>
-  <div class="timer" id="timer">0</div>
-  <div class="bar"><i id="barFill"></i></div>
-
-  <div class="controls">
-    <button id="prevBtn">⏮ 前へ</button>
-    <button id="pauseBtn">⏸ 一時停止</button>
-    <button id="nextBtn">次へ ⏭</button>
-  </div>
-  <div class="controls" style="margin-top:8px">
-    <button id="muteBtn">🔊 音声</button>
-    <button id="fsBtn">⛶ 全画面</button>
-    <button id="stopBtn">■ 終了</button>
-  </div>
-
-  <div class="done" id="done">
-    <div class="big">おつかれさまでした！</div>
-    <p class="hint" id="doneMeta"></p>
-    <button id="backBtn">メニューに戻る</button>
-  </div>
   </div>
 </section>
 
@@ -294,18 +292,37 @@
   }
 
   // ---------- 設定画面 ----------
+  // 押すだけのボタンの並び（プルダウンの代わり）
+  function segSet(el, v) {
+    el.setAttribute("data-value", v);
+    var bs = el.querySelectorAll("button");
+    for (var i = 0; i < bs.length; i++) {
+      var on = bs[i].getAttribute("data-v") === v;
+      bs[i].classList.toggle("on", on);
+      bs[i].setAttribute("role", "radio"); bs[i].setAttribute("aria-checked", on ? "true" : "false");
+    }
+  }
+  function segGet(el) { return el.getAttribute("data-value") || ""; }
+  function segBind(el, fn) {
+    el.addEventListener("click", function (e) {
+      var b = e.target; while (b && b !== el && b.tagName !== "BUTTON") b = b.parentNode;
+      if (!b || b === el) return;
+      var v = b.getAttribute("data-v"); segSet(el, v); fn(v);
+    });
+  }
   function renderLists() {
     var sel = $("listSel");
     sel.innerHTML = "";
     state.lists.forEach(function (l) {
-      var o = document.createElement("option");
-      o.value = l.id; o.textContent = l.name + "　・" + l.items.length + "本";
-      sel.appendChild(o);
+      var b = document.createElement("button");
+      b.type = "button"; b.setAttribute("data-v", l.id);
+      b.textContent = l.name + "　・" + l.items.length + "本";
+      sel.appendChild(b);
     });
-    sel.value = state.current;
+    segSet(sel, state.current);
     $("menuTitle").textContent = "メニュー：" + cur().name + "（上から順に再生）";
   }
-  $("listSel").addEventListener("change", function () { state.current = $("listSel").value; save(); renderLists(); renderList(); syncSettings(); });
+  segBind($("listSel"), function (v) { state.current = v; save(); renderLists(); renderList(); syncSettings(); });
   $("listNew").onclick = function () {
     var name = prompt("新しいリストの名前（例：ダンス、語学）");
     if (!name || !name.trim()) return;
@@ -384,7 +401,7 @@
   };
   function applyMode() {
     var loop = state.mode === "loop";
-    $("mode").value = state.mode;
+    segSet($("mode"), state.mode);
     $("rowMin").style.display = loop ? "" : "none";
     $("rowRest").style.display = loop ? "none" : "";
     $("rowSets").style.display = loop ? "none" : "";
@@ -394,7 +411,9 @@
       : "種目ごとに休憩をはさみ、決めたセット数だけ繰り返します。";
     renderTotal();
   }
-  $("mode").addEventListener("change", function () { state.mode = $("mode").value; save(); applyMode(); });
+  segBind($("mode"), function (v) { state.mode = v; save(); applyMode(); });
+  segSet($("xScope"), "cur");
+  segBind($("xScope"), function () {});
   [["restSec", 0, 600, 10], ["sets", 1, 20, 3], ["countIn", 0, 30, 5], ["minutes", 0, 600, 30]].forEach(function (s) {
     var el = $(s[0]);
     el.addEventListener("change", function () {
@@ -473,7 +492,7 @@
     };
     var s = document.createElement("script");
     s.src = "https://www.youtube.com/iframe_api";
-    s.onerror = function () { $("curMeta").textContent = "YouTubeに接続できませんでした。通信状況を確認してください。"; };
+    s.onerror = function () { apiLoaded = false; $("curMeta").textContent = "YouTubeに接続できませんでした。通信状況を確認してください。"; };
     document.head.appendChild(s);
   }
   // iPhone では音声つき自動再生が止められることがある → 消音で再生して「音声オン」ボタンを出す
@@ -490,7 +509,7 @@
   function applyMute() {
     if (!player) return;
     if (userMuted) player.mute(); else player.unMute();
-    $("muteBtn").textContent = userMuted ? "🔇 消音中" : "🔊 音声";
+    $("muteBtn").textContent = userMuted ? "🔇" : "🔊";
   }
 
   // ---------- 表示の切り替え（YouTube / Pinterest） ----------
@@ -498,7 +517,6 @@
     var w = $("pinWrap").clientWidth;
     if (w) $("pinFrame").style.transform = "scale(" + (w / 400) + ")";
   }
-  window.addEventListener("resize", fitPin);
   if (window.ResizeObserver) new ResizeObserver(fitPin).observe($("pinWrap"));
   function stopPin() {
     $("pinFrame").src = "about:blank";
@@ -506,6 +524,7 @@
     $("player").style.display = "block";
   }
   function showStep(st) {
+    setAspect(st);
     if (st.kind === "pin") {
       try { player.pauseVideo(); } catch (e) {}
       $("player").style.display = "none";
@@ -521,6 +540,7 @@
     }
   }
   function restShow(st) {
+    setAspect(st);
     try { player.pauseVideo(); } catch (e) {}
     if (st.kind === "pin") { stopPin(); $("player").style.display = "none"; }
     else { stopPin(); player.cueVideoById(st.id); }
@@ -536,7 +556,7 @@
     var rounds = state.mode === "loop" ? 1 : state.sets;
     for (var s = 0; s < rounds; s++) {
       items.forEach(function (it, i) {
-        steps.push({ id: parseSrc(it.url).id, kind: parseSrc(it.url).k, name: it.name || ("種目" + (i + 1)), sec: it.sec, set: s + 1, pos: i + 1, of: items.length });
+        steps.push({ id: parseSrc(it.url).id, kind: parseSrc(it.url).k, a: /\/shorts\//.test(it.url) ? 9 / 16 : 16 / 9, name: it.name || ("種目" + (i + 1)), sec: it.sec, set: s + 1, pos: i + 1, of: items.length });
       });
     }
     return steps;
@@ -549,18 +569,21 @@
     if (!run.steps.length) return;
     run.active = true; run.paused = false; run.idx = 0; run.elapsed = 0; run.lap = 1; run.err = "";
     $("setup").style.display = "none";
-    $("run").style.display = "block";
+    $("run").classList.add("on");
     $("done").style.display = "none";
-    document.querySelector(".stage").style.display = "";
     $("soundNotice").classList.remove("show");
+    ui.userOpen = false; ui.open = false;
     window.scrollTo(0, 0);
+    setAspect(run.steps[0]);
+    layout();
+    reqFs();   // スタートを押した操作の中で全画面を要求する（できない端末では画面いっぱい表示のまま）
     loadApi(function () {
       applyMute();
       if (cin() > 0) setPhase("count", cin());
-      else beginWork(true);
+      else beginWork(true);   // 先読み済みなら、タップの操作の中で再生を始める
     });
-    // 最初のタップ中にプレーヤーを触っておく（iPhone対策）
-    if (playerReady && run.steps[0].kind === "yt") { player.cueVideoById(run.steps[0].id); }
+    // 開始前カウントがあるときだけ、最初の動画を先に読み込んでおく（すぐ再生する場合は、再生を邪魔しない）
+    if (cin() > 0 && playerReady && run.steps[0].kind === "yt") { player.cueVideoById(run.steps[0].id); }
     tickLoop();
   }
 
@@ -609,13 +632,13 @@
     try { player.stopVideo(); } catch (e) {} stopPin();
     try { if (wakeLock) wakeLock.release(); } catch (e) {}
     beep(660, 0.25); setTimeout(function () { beep(990, 0.5); }, 280);
-    document.querySelector(".stage").style.display = "none";
     $("done").style.display = "block";
     $("doneMeta").textContent = state.mode === "loop"
       ? Math.round(run.elapsed / 60) + "分間、続けました（" + run.lap + "周目まで）"
       : state.sets + "セット完了";
     $("curName").textContent = ""; $("curMeta").textContent = "";
     $("timer").textContent = ""; $("barFill").style.width = "100%";
+    layout();
   }
 
   function stop() {
@@ -624,7 +647,8 @@
     clearInterval(run.timer);
     try { player.stopVideo(); } catch (e) {} stopPin();
     try { if (wakeLock) wakeLock.release(); } catch (e) {}
-    $("run").style.display = "none";
+    $("run").classList.remove("on");
+    $("done").style.display = "none";
     $("setup").style.display = "block";
     renderList();
   }
@@ -652,31 +676,28 @@
 
   function render() {
     var st = run.steps[run.idx]; if (!st) return;
-    var ov = $("overlay"), tm = $("timer");
+    var tm = $("timer");
     $("pinNote").style.display = (st.kind === "pin" && run.phase === "work") ? "block" : "none";
+    var nextTxt = "";
     if (run.phase === "work") {
-      ov.classList.remove("show");
       tm.className = "timer";
       $("curName").textContent = st.name;
     } else {
-      ov.classList.add("show");
       tm.className = "timer " + (run.phase === "count" ? "count" : "rest");
-      ov.classList.toggle("count", run.phase === "count");
-      $("ovLabel").textContent = run.phase === "count" ? "まもなく開始" : "休憩";
-      $("ovNum").textContent = fmt(run.remain);
-      $("ovNext").textContent = "次：" + st.name + "（" + st.sec + "秒）";
       $("curName").textContent = run.phase === "count" ? "準備" : "休憩";
+      nextTxt = "次：" + st.name + "（" + st.sec + "秒）　";
     }
-    $("curMeta").textContent = run.err || (state.mode === "loop"
+    $("curMeta").textContent = run.err || (nextTxt + (state.mode === "loop"
       ? run.lap + "周目　・　種目 " + st.pos + "/" + st.of + "　・　経過 " + fmt(run.elapsed)
-      : "セット " + st.set + "/" + state.sets + "　・　種目 " + st.pos + "/" + st.of);
+      : "セット " + st.set + "/" + state.sets + "　・　種目 " + st.pos + "/" + st.of));
     tm.textContent = fmt(run.remain);
     var p = run.dur ? (1 - run.remain / run.dur) * 100 : 0;
     var bar = $("barFill");
     bar.style.width = Math.max(0, Math.min(100, p)) + "%";
     bar.style.background = run.phase === "work" ? "var(--accent)" : (run.phase === "count" ? "var(--count)" : "var(--rest)");
     $("curName").style.color = run.phase === "work" ? "" : (run.phase === "count" ? "var(--count)" : "var(--rest)");
-    $("pauseBtn").textContent = run.paused ? "▶ 再開" : "⏸ 一時停止";
+    $("pauseBtn").textContent = run.paused ? "▶" : "⏸";
+    applyPanel();
   }
 
   // ---------- ボタン ----------
@@ -705,33 +726,105 @@
     applyMute();
   };
 
-  // ---------- 全画面（iPhoneなど本物の全画面が使えない端末では画面いっぱい表示に切り替え） ----------
+  // ---------- 全画面（実行画面は常に画面いっぱい。本物の全画面は、使える端末だけ） ----------
   function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement; }
-  function exitFs() {
-    try {
-      if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    } catch (e) {}
-    $("run").classList.remove("full");
-    $("fsBtn").textContent = "⛶ 全画面";
-  }
-  function toggleFs() {
-    var el = $("run");
-    if (fsEl() || el.classList.contains("full")) { exitFs(); return; }
-    el.classList.add("full");
-    $("fsBtn").textContent = "⛶ 全画面を終了";
-    window.scrollTo(0, 0); el.scrollTop = 0;
-    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+  function updFsBtn() { $("fsBtn").textContent = fsEl() ? "⤢" : "⛶"; }
+  function reqFs() {
+    var el = $("run"), req = el.requestFullscreen || el.webkitRequestFullscreen;
     if (req) { try { var r = req.call(el); if (r && r.catch) r.catch(function () {}); } catch (e) {} }
   }
-  function onFsChange() {
-    if (!fsEl() && $("run").classList.contains("full") && !run.pseudo) {
-      // 本物の全画面が Esc 等で閉じられた場合は、画面いっぱい表示も解除
-      $("run").classList.remove("full"); $("fsBtn").textContent = "⛶ 全画面";
-    }
+  function exitFs() {
+    try { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {}
+    updFsBtn();
   }
+  function toggleFs() { if (fsEl()) exitFs(); else reqFs(); }
+  function onFsChange() { updFsBtn(); setTimeout(layout, 50); setTimeout(layout, 400); }
   document.addEventListener("fullscreenchange", onFsChange);
   document.addEventListener("webkitfullscreenchange", onFsChange);
   $("fsBtn").onclick = toggleFs;
+  if (!($("run").requestFullscreen || $("run").webkitRequestFullscreen)) $("fsBtn").style.display = "none";
+
+  // ---------- 画面いっぱいの配置（動画は切り取らず、余白は黒。余白に操作パネルを出す） ----------
+  // 動画の枠は、位置と大きさだけを変える（作り直さない）ので、向きやパネルの出し入れでも再生は続く。
+  var TAB_MIN = 44, PANEL_H = 128, PANEL_V = 210;
+  var ui = { open: false, userOpen: false, hideT: null, aspect: 9 / 16 };
+  function setAspect(st) {
+    var a = st ? (st.kind === "pin" ? 400 / 711 : (st.a || 9 / 16)) : ui.aspect;
+    if (a !== ui.aspect) { ui.aspect = a; layout(); }
+  }
+  function px(n) { return Math.round(n) + "px"; }
+  function layout(again) {
+    var W = $("run").clientWidth, H = $("run").clientHeight;
+    if (!W || !H) return;
+    var stage = $("stage"), band = $("band");
+    var done = $("done").style.display === "block";
+    var open = ui.open || done;
+    band.classList.toggle("open", open);
+    if (done) {
+      stage.style.display = "none";
+      band.className = "v open";
+      band.style.left = "0px"; band.style.top = "0px"; band.style.width = px(W); band.style.height = px(H);
+      return;
+    }
+    stage.style.display = "";
+    var A = ui.aspect, MINV = 200;   // YouTubeの規約：埋め込みプレーヤーは200×200px以上
+    // 動画が収まる最大の大きさ。枠が200pxに満たないときは、枠だけ200pxにして、中の黒い余白で補う（動画は切り取らない）
+    function fit(w, h) {
+      var vw = Math.max(1, Math.min(w, h * A)), vh = vw / A;
+      return { w: Math.max(vw, Math.min(MINV, w)), h: Math.max(vh, Math.min(MINV, h)) };
+    }
+    var full = fit(W, H);
+    // 帯に使う大きさ。枠を200px以上に保てないほど狭いときは、帯を縮める（パネルは帯の中でスクロール）
+    var sS = open ? Math.max(TAB_MIN, Math.min(PANEL_V, W - MINV)) : TAB_MIN;
+    var sB = open ? Math.max(TAB_MIN, Math.min(PANEL_H, H - MINV)) : TAB_MIN;
+    var mS = (W - full.w) / 2, mB = (H - full.h) / 2;
+    var o1, o2;
+    // 右の余白に帯を置く案
+    if (mS >= sS) o1 = { vw: full.w, vh: full.h, vx: mS, vy: (H - full.h) / 2 };
+    else { var v1 = fit(W - sS, H); o1 = { vw: v1.w, vh: v1.h, vx: (W - sS - v1.w) / 2, vy: (H - v1.h) / 2 }; }
+    // 下の余白に帯を置く案
+    if (mB >= sB) o2 = { vw: full.w, vh: full.h, vx: (W - full.w) / 2, vy: mB };
+    else { var v2 = fit(W, H - sB); o2 = { vw: v2.w, vh: v2.h, vx: (W - v2.w) / 2, vy: (H - sB - v2.h) / 2 }; }
+    var a1 = o1.vw * o1.vh, a2 = o2.vw * o2.vh;
+    var side = a1 > a2 + 1 ? true : (a2 > a1 + 1 ? false : (W - o1.vx - o1.vw) >= (H - o2.vy - o2.vh));
+    var o = side ? o1 : o2;
+    // 整数にそろえてから、帯は残りぜんぶにする（動画と帯が1pxも重ならないように）
+    var sx = Math.round(o.vx), sy = Math.round(o.vy), sw = Math.round(o.vw), sh = Math.round(o.vh);
+    band.className = (side ? "v" : "h") + (open ? " open" : "");
+    stage.style.left = sx + "px"; stage.style.top = sy + "px"; stage.style.width = sw + "px"; stage.style.height = sh + "px";
+    if (side) { band.style.left = (sx + sw) + "px"; band.style.top = "0px"; band.style.width = (W - sx - sw) + "px"; band.style.height = H + "px"; }
+    else { band.style.left = "0px"; band.style.top = (sy + sh) + "px"; band.style.width = W + "px"; band.style.height = (H - sy - sh) + "px"; }
+    fitPin();
+    // 横長の帯は、パネルの中身の高さに合わせる（狭い画面でボタンがはみ出さないように）
+    if (open && !side && !again) {
+      var need = Math.ceil($("panel").scrollHeight) + 14;
+      if (need > band.clientHeight + 1 && need <= H - MINV && need !== PANEL_H) { PANEL_H = need; layout(true); }
+    }
+  }
+  function wantOpen() {
+    return ui.userOpen || run.phase !== "work" || !!run.err || $("soundNotice").classList.contains("show");
+  }
+  function applyPanel() {
+    var o = wantOpen();
+    if (o !== ui.open) { ui.open = o; layout(); }
+  }
+  function scheduleHide() {
+    clearTimeout(ui.hideT);
+    ui.hideT = setTimeout(function () { ui.userOpen = false; applyPanel(); }, 5000);
+  }
+  function openPanel() { ui.userOpen = true; scheduleHide(); applyPanel(); }
+  function closePanel() { clearTimeout(ui.hideT); ui.userOpen = false; applyPanel(); }
+  // 黒い余白を押すと、パネルを出し入れする（動画の中を押しても何も起きない）
+  $("run").addEventListener("click", function (e) {
+    if (!run.active || $("done").style.display === "block") return;
+    if (e.target === $("run") || e.target === $("band") || e.target === $("tabHint")) {
+      if (ui.userOpen) closePanel(); else openPanel();
+    }
+  });
+  $("panel").addEventListener("click", function () { if (ui.userOpen) scheduleHide(); }, true);
+  window.addEventListener("resize", function () { layout(); setTimeout(layout, 300); });
+  window.addEventListener("orientationchange", function () { layout(); setTimeout(layout, 300); setTimeout(layout, 800); });
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", function () { layout(); });
 
   // ---------- メニューのコピー／読み込み ----------
   function exportData(all) {
@@ -820,7 +913,7 @@
     return u;
   }
   function makeLink() {
-    var all = $("xScope").value === "all";
+    var all = segGet($("xScope")) === "all";
     var lists = (all ? state.lists : [cur()]).map(function (l) {
       var c = l.cfg || {};
       return { n: l.name, i: l.items.map(function (it) { return [it.name, shortUrl(it.url), it.sec]; }),
@@ -892,6 +985,8 @@
   syncSettings();
   renderList();
   setTimeout(handleImportHash, 300);
+  // YouTubeの部品とプレーヤーを先に用意しておく（スタートを押した操作の中で再生を始められるように。再生はスタートまで始めない）
+  loadApi(function () {});
 })();
 </script>
 </body>
