@@ -79,8 +79,29 @@
   /* 余白の帯（動画には重ねない） */
   #band { position: absolute; display: flex; align-items: center; justify-content: center; overflow: auto;
     padding: 6px; color: #fff; }
-  #tabHint { color: #8a8a92; font-size: 13px; text-align: center; pointer-events: none; }
-  #band.open #tabHint { display: none; }
+  /* 残り時間の数字とバー（パネルを閉じているあいだ、余白の端に常に出す。動画には重ねない） */
+  #edge { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; --p: 1; --ec: var(--accent);
+    --efs: 28px; opacity: .5; transition: opacity .25s; user-select: none; -webkit-user-select: none; }
+  #edge.hot { opacity: 1; }
+  #edge.paused { opacity: .35; }
+  #band.open #edge { display: none; }
+  #edgeNum { font-size: var(--efs); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.05; color: var(--ec);
+    text-align: center; white-space: nowrap; flex: none; }
+  #edgeNum span { display: block; }
+  #edgeNum span.colon { font-size: .45em; line-height: .5; opacity: .8; }
+  #edgeTrack { background: #2a2a2f; border-radius: 8px; overflow: hidden; position: relative; flex: 1 1 auto; }
+  #edgeFill { position: absolute; background: var(--ec); border-radius: 8px; }
+  #edge.hot #edgeFill { box-shadow: 0 0 14px var(--ec); }
+  #edgeSub { color: #c8c8d0; font-size: 12px; line-height: 1.15; text-align: center; white-space: pre-line; flex: none; }
+  #edge.nobar #edgeTrack { display: none; }
+  /* 左右の余白：縦のバー（数字は上、バーは下へ縮む） */
+  #band.v #edge { flex-direction: column; gap: 6px; padding: 4px 0; }
+  #band.v #edgeTrack { width: min(30%, 40px); min-width: 14px; min-height: 40px; }
+  #band.v #edgeFill { left: 0; right: 0; bottom: 0; height: calc(var(--p) * 100%); }
+  /* 上下の余白：横のバー（数字は左、バーは左へ縮む） */
+  #band.h #edge { flex-direction: row; gap: 12px; padding: 0 10px; }
+  #band.h #edgeTrack { height: min(34%, 34px); min-height: 14px; min-width: 60px; }
+  #band.h #edgeFill { left: 0; top: 0; bottom: 0; width: calc(var(--p) * 100%); }
   #panel { display: none; width: 100%; max-width: 560px; }
   #band.open #panel { display: block; }
   #panel .pstat { text-align: center; }
@@ -91,6 +112,7 @@
   #panel .timer.rest { color: var(--rest); }
   #panel .timer.count { color: var(--count); }
   #panel .bar { background: #333; margin: 6px 0 8px; }
+  #panel .bar.nobar { display: none; }
   #panel .controls { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
   #panel .controls button { min-width: 44px; min-height: 44px; padding: 6px 10px; background: #26262b; border-color: #3a3a40; color: #fff; }
   #panel .controls button { white-space: nowrap; }
@@ -175,7 +197,11 @@
     <div id="pinWrap" style="display:none"><iframe id="pinFrame" title="Pinterest" allow="autoplay; fullscreen" referrerpolicy="strict-origin-when-cross-origin" src="about:blank"></iframe></div>
   </div>
   <div id="band" class="h">
-    <div id="tabHint">▲ ここを押すと操作パネル</div>
+    <div id="edge" class="nobar" aria-label="残り時間">
+      <div id="edgeNum"></div>
+      <div id="edgeTrack"><i id="edgeFill"></i></div>
+      <div id="edgeSub"></div>
+    </div>
     <div id="panel">
       <div class="pstat">
         <div class="status">
@@ -184,7 +210,7 @@
         </div>
         <div class="timer" id="timer">0</div>
       </div>
-      <div class="bar"><i id="barFill"></i></div>
+      <div class="bar" id="panelBar"><i id="barFill"></i></div>
       <div class="hint" id="pinNote" style="display:none;text-align:center">Pinterestの動画は、ここから再生・ループを操作できません。動かないときは <a id="pinOpen" target="_blank" rel="noopener" style="color:#9cf">Pinterestで開く</a></div>
       <div class="notice" id="soundNotice"><button id="unmuteBtn">🔇 タップして音声をオン</button></div>
       <div class="controls">
@@ -688,13 +714,15 @@
       nextTxt = "次：" + st.name + "（" + st.sec + "秒）　";
     }
     $("curMeta").textContent = run.err || (nextTxt + (state.mode === "loop"
-      ? run.lap + "周目　・　種目 " + st.pos + "/" + st.of + "　・　経過 " + fmt(run.elapsed)
+      ? run.lap + "周目　・　種目 " + st.pos + "/" + st.of + "　・　この動画 あと" + fmt(run.remain) + "秒" + (state.minutes > 0 ? "　・　経過 " + fmt(run.elapsed) : "")
       : "セット " + st.set + "/" + state.sets + "　・　種目 " + st.pos + "/" + st.of));
-    tm.textContent = fmt(run.remain);
-    var p = run.dur ? (1 - run.remain / run.dur) * 100 : 0;
+    var mt = mainTime();
+    tm.textContent = fmtMain(mt);
     var bar = $("barFill");
-    bar.style.width = Math.max(0, Math.min(100, p)) + "%";
+    bar.style.width = (mt.bar ? Math.round(mt.frac * 1000) / 10 : 0) + "%";
+    $("panelBar").classList.toggle("nobar", !mt.bar);
     bar.style.background = run.phase === "work" ? "var(--accent)" : (run.phase === "count" ? "var(--count)" : "var(--rest)");
+    updEdge(mt);
     $("curName").style.color = run.phase === "work" ? "" : (run.phase === "count" ? "var(--count)" : "var(--rest)");
     $("pauseBtn").textContent = run.paused ? "▶" : "⏸";
     applyPanel();
@@ -746,13 +774,55 @@
 
   // ---------- 画面いっぱいの配置（動画は切り取らず、余白は黒。余白に操作パネルを出す） ----------
   // 動画の枠は、位置と大きさだけを変える（作り直さない）ので、向きやパネルの出し入れでも再生は続く。
-  var TAB_MIN = 44, PANEL_H = 128, PANEL_V = 210;
+  var TAB_MIN = 56, PANEL_H = 128, PANEL_V = 210;   // 閉じているときの帯は、残り時間の数字とバーが入る大きさ
   var ui = { open: false, userOpen: false, hideT: null, aspect: 9 / 16 };
   function setAspect(st) {
     var a = st ? (st.kind === "pin" ? 400 / 711 : (st.a || 9 / 16)) : ui.aspect;
     if (a !== ui.aspect) { ui.aspect = a; layout(); }
   }
   function px(n) { return Math.round(n) + "px"; }
+  // 画面に出す「残り時間」。途切れなくループ：全体の残り（0分なら経過時間だけでバーなし）／インターバル：今の区切りの残り
+  function mmss(sec) {
+    sec = Math.max(0, Math.ceil(sec));
+    var m = Math.floor(sec / 60), r = sec % 60;
+    return { m: m, s: r, long: sec >= 60 };
+  }
+  function mainTime() {
+    if (state.mode === "loop") {
+      if (state.minutes > 0) {
+        var tot = state.minutes * 60, rem = Math.max(0, tot - run.elapsed);
+        return { sec: rem, frac: rem / tot, bar: true, up: false };
+      }
+      return { sec: run.elapsed, frac: 0, bar: false, up: true };
+    }
+    return { sec: run.remain, frac: run.dur ? Math.max(0, Math.min(1, run.remain / run.dur)) : 0, bar: true, up: false };
+  }
+  function fmtMain(mt) { return fmt(mt.up ? Math.floor(mt.sec) : mt.sec); }
+  function updEdge(mt) {
+    var e = $("edge"); if (!e) return;
+    mt = mt || mainTime();
+    var vertical = $("band").classList.contains("v");
+    var t = mmss(mt.up ? Math.floor(mt.sec) : mt.sec);
+    var num = $("edgeNum"), pad = function (n) { return (n < 10 ? "0" : "") + n; };
+    if (vertical && t.long) num.innerHTML = "<span>" + t.m + "</span><span class=\"colon\">：</span><span>" + pad(t.s) + "</span>";   // 狭い帯では「分」と「秒」を2段に重ねて大きく出す
+    else num.textContent = fmt(mt.up ? Math.floor(mt.sec) : mt.sec);
+    e.classList.toggle("nobar", !mt.bar);
+    e.style.setProperty("--p", String(Math.max(0, Math.min(1, mt.frac))));
+    e.style.setProperty("--ec", run.phase === "count" ? "var(--count)" : (run.phase === "rest" ? "var(--rest)" : "var(--accent)"));
+    e.classList.toggle("hot", mt.bar && !run.paused && mt.sec <= 10 && mt.sec > 0);
+    e.classList.toggle("paused", !!run.paused);
+    var sub = "";
+    if (state.mode !== "loop") { var st = run.steps[run.idx]; if (st) sub = vertical ? "セット\n" + st.set + "/" + state.sets : "セット " + st.set + "/" + state.sets; }
+    if (run.paused) sub = vertical ? "停止中" : "⏸ 停止中" + (sub ? "　" + sub : "");
+    $("edgeSub").textContent = sub;
+    // 数字の大きさ：帯の大きさに合わせる（離れて見ても読めるように、入る範囲でいちばん大きく）
+    var bw = $("band").clientWidth, bh = $("band").clientHeight, fs;
+    if (vertical) fs = Math.min(bw * (t.long ? 0.6 : 0.55), bh * (t.long ? 0.11 : 0.16), 110);
+    else fs = Math.min(bh * 0.5, bw * 0.4 / (t.long ? 2.8 : 1.4), 90);
+    fs = Math.max(20, fs);
+    e.style.setProperty("--efs", Math.round(fs) + "px");
+    $("edgeSub").style.fontSize = Math.max(11, Math.round(fs * 0.3)) + "px";
+  }
   function layout(again) {
     var W = $("run").clientWidth, H = $("run").clientHeight;
     if (!W || !H) return;
@@ -795,6 +865,7 @@
     if (side) { band.style.left = (sx + sw) + "px"; band.style.top = "0px"; band.style.width = (W - sx - sw) + "px"; band.style.height = H + "px"; }
     else { band.style.left = "0px"; band.style.top = (sy + sh) + "px"; band.style.width = W + "px"; band.style.height = (H - sy - sh) + "px"; }
     fitPin();
+    updEdge();
     // 横長の帯は、パネルの中身の高さに合わせる（狭い画面でボタンがはみ出さないように）
     if (open && !side && !again) {
       var need = Math.ceil($("panel").scrollHeight) + 14;
@@ -817,7 +888,7 @@
   // 黒い余白を押すと、パネルを出し入れする（動画の中を押しても何も起きない）
   $("run").addEventListener("click", function (e) {
     if (!run.active || $("done").style.display === "block") return;
-    if (e.target === $("run") || e.target === $("band") || e.target === $("tabHint")) {
+    if (e.target === $("run") || e.target === $("band") || $("edge").contains(e.target)) {
       if (ui.userOpen) closePanel(); else openPanel();
     }
   });
